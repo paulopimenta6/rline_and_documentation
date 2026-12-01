@@ -977,7 +977,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         "workspace_policy": "model executions use a temporary directory; golden files are read-only",
         "project_checks": {},
         "epa_cases": [],
-        "full_pipeline": {"requested": args.run_full_pipeline, "passed": True},
+        "full_pipeline": {"requested": args.run_full_pipeline,
+                          "passed": None if args.run_full_pipeline else True},
         "passed": False,
     }
     _write_report(report, report_path)
@@ -1002,6 +1003,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
                 timeout_seconds=900,
                 environment=_clean_environment(),
             )
+            _write_report(report, report_path)
 
         for case in selected_cases:
             report["epa_cases"].append(
@@ -1014,6 +1016,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
                     original_runs=original_runs,
                 )
             )
+            _write_report(report, report_path)
 
         if args.run_full_pipeline:
             full_timeout = int(os.environ.get("FULL_PIPELINE_TIMEOUT_SECONDS", "21600"))

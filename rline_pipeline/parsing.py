@@ -50,7 +50,7 @@ def _read_header(path: Path, line_count: int) -> list[str]:
                 if line == "":
                     break
                 lines.append(line.rstrip("\n"))
-    except OSError as error:
+    except (OSError, UnicodeError) as error:
         raise PipelineValidationError(f"nao foi possivel ler {path}: {error}") from error
     if len(lines) != line_count:
         raise PipelineValidationError(
@@ -247,7 +247,7 @@ def parse_aermod(
 
     try:
         frame = pd.read_csv(source, sep=r"\s+", skiprows=8, header=None)
-    except (OSError, pd.errors.ParserError) as error:
+    except (OSError, pd.errors.ParserError, pd.errors.EmptyDataError) as error:
         raise PipelineValidationError(f"falha ao parsear {source}: {error}") from error
     if frame.shape[1] != len(AERMOD_COLUMNS):
         raise PipelineValidationError(
@@ -350,7 +350,7 @@ def parse_rline(
 
     try:
         raw = pd.read_csv(source, skiprows=12, header=None, skip_blank_lines=True)
-    except (OSError, pd.errors.ParserError) as error:
+    except (OSError, pd.errors.ParserError, pd.errors.EmptyDataError) as error:
         raise PipelineValidationError(f"falha ao parsear {source}: {error}") from error
     if raw.empty:
         raise PipelineValidationError(f"{source}: nenhuma linha de concentracao")
@@ -534,6 +534,7 @@ def validate_rline_output(
     meteorology_path: str | Path,
     *,
     coordinate_tolerance: float = 1.0e-3,
+    daily_output: Path | None = None,
 ) -> None:
     """Valida estruturalmente um output RLINE standalone, inclusive multiplos grupos."""
 
@@ -631,3 +632,47 @@ def validate_rline_output(
         raise PipelineValidationError(
             f"{output}: linhas={len(frame)}, esperado={expected_rows} (receptores x periodos)"
         )
+    if daily_output is not None:
+        validate_daily_means(frame, daily_output)
+
+
+def validate_daily_means(hourly: pd.DataFrame, daily_output: Path) -> None:
+    """Reconcile each daily group against the validated hourly data (Fortran E14.6)."""
+    source = _require_file(daily_output, "media diaria RLINE")
+    with source.open(encoding="ascii") as stream:
+        for index, line in enumerate(stream):
+            if line.split(",")[0].strip() == "Year":
+                break
+        else:
+            raise PipelineValidationError(f"{source}: cabecalho diario ausente")
+    daily = pd.read_csv(source, skiprows=index, skipinitialspace=True)
+    if daily.columns[-1].startswith("Unnamed:") and daily.iloc[:, -1].isna().all():
+        daily = daily.iloc[:, :-1]
+    daily.columns = daily.columns.str.strip()
+    keys = ["Year", "Julian_Day", *hourly.columns[3:6]]
+    groups = list(hourly.columns[6:])
+    if list(daily.columns) != ["Year", "Julian_Day", "# Hours", *hourly.columns[3:]]:
+        raise PipelineValidationError(f"{source}: grupos ou cabecalho diario divergentes")
+    _convert_numeric(daily, daily.columns, source)
+    by_day = hourly.groupby(keys)
+    expected = by_day[groups].mean().assign(**{"# Hours": by_day.size()})
+    actual = daily.set_index(keys)
+    if actual.index.has_duplicates:
+        raise PipelineValidationError(
+            f"{source}: chave diaria duplicada {actual.index[actual.index.duplicated()][0]}"
+        )
+    mismatch = expected.index.symmetric_difference(actual.index)
+    if len(mismatch):
+        raise PipelineValidationError(
+            f"{source}: registro diario ausente ou inesperado {mismatch[0]}"
+        )
+    actual = actual.reindex(expected.index)
+    for column in [*groups, "# Hours"]:
+        # Both files independently round the Fortran result to six significant digits.
+        ok = np.isclose(
+            actual[column], expected[column], rtol=0 if column == "# Hours" else 1e-5, atol=0
+        )
+        if not ok.all():
+            raise PipelineValidationError(
+                f"{source}: media/contagem divergente {column}, {actual.index[~ok][0]}"
+            )

@@ -20,6 +20,9 @@ from rline_pipeline import (  # noqa: E402
     load_case_config,
     load_case_results,
 )
+from rline_pipeline.provenance import (  # noqa: E402
+    BASELINE_MANIFEST_FILENAME, RUN_MANIFEST, verify_run_manifest,
+)
 
 Check = tuple[str, bool | None]
 
@@ -38,10 +41,24 @@ def _not_evaluated(start: int, reason: str) -> list[Check]:
     return [(f"T{number} nao avaliado: {reason}", False) for number in range(start, 9)]
 
 
-def testar_caso(caso_dir: str | Path) -> tuple[str, list[Check]]:
+def testar_caso(caso_dir: str | Path, *, exigir_manifesto: bool = False) -> tuple[str, list[Check]]:
     directory = Path(caso_dir)
     name = directory.name
     checks: list[Check] = []
+
+    if not (directory / "config.json").exists() and (directory / RUN_MANIFEST).is_file():
+        try:
+            seal = verify_run_manifest(directory)
+            if seal["layout"] == "canonical":
+                from Caso_Pipeline.scripts._pipeline_common import (
+                    REFERENCE_AERMOD_TITLE, REFERENCE_CONFIG, REFERENCE_RLINE_METEOROLOGY_PATH,
+                )
+                load_case_results(directory, config=REFERENCE_CONFIG,
+                                  expected_aermod_title=REFERENCE_AERMOD_TITLE,
+                                  expected_rline_meteorology_path=REFERENCE_RLINE_METEOROLOGY_PATH)
+                return name, [("Integridade e resultados do pipeline canônico verificados", True)]
+        except PipelineValidationError as error:
+            return name, [(str(error), False)]
 
     try:
         config = load_case_config(directory / "config.json")
@@ -64,6 +81,13 @@ def testar_caso(caso_dir: str | Path) -> tuple[str, list[Check]]:
             True,
         )
     )
+    if (directory / RUN_MANIFEST).is_file():
+        checks.append(("Integridade da rodada verificada (SHA-256)", True))
+    elif (directory / BASELINE_MANIFEST_FILENAME).is_file():
+        checks.append(("Integridade da baseline histórica verificada (SHA-256)", True))
+    else:
+        checks.append(("Resultados legíveis, rodada sem manifesto de integridade",
+                       False if exigir_manifesto else None))
     observed_receptors = rline[["X", "Y"]].drop_duplicates().shape[0]
     checks.append(
         (
@@ -135,6 +159,7 @@ def testar_caso(caso_dir: str | Path) -> tuple[str, list[Check]]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Valida resultados dos casos")
+    parser.add_argument("--exigir-manifesto", action="store_true")
     parser.add_argument(
         "casos",
         nargs="*",
@@ -163,7 +188,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     reported = 0
     for case in cases:
         try:
-            name, checks = testar_caso(case)
+            name, checks = testar_caso(case, exigir_manifesto=args.exigir_manifesto)
         except Exception as error:  # mantem os demais casos visiveis no relatorio
             name = case.name
             checks = [(f"ERRO INTERNO durante validacao: {type(error).__name__}: {error}", False)]

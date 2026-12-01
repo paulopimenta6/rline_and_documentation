@@ -265,9 +265,12 @@ def _invalidate_derived_results(case_dir: Path) -> None:
         "rodada_aermod/*.out",
         "rodada_aermod/CONC_PLOT.PLT",
         "rodada_rline/ONSITE.SFC",
+        "rodada_rline/avisos.txt",
         "rodada_rline/Output_*_Numerical*.csv",
         "graficos/*.png",
         "resumo.txt",
+        "receptores.csv",
+        "rodada-manifest.json",
     )
     for pattern in patterns:
         for path in case_dir.glob(pattern):

@@ -224,7 +224,9 @@ case inputs, golden files, executables, and generated outputs.
 `.github/workflows/ci.yml` runs on pushes, pull requests, and manual requests.
 It installs Python 3.11 dependencies, validates tracked Shell syntax, runs the
 fast tests, and clean-builds AERMET, AERMOD, original RLINE, corrected release
-RLINE, and corrected debug RLINE.
+RLINE, and corrected debug RLINE. The build job generates the 24-hour
+crosswind example from scratch, runs the three freshly built models, verifies
+the case manifest and checks that the checkout remains clean.
 
 `.github/workflows/scientific-regression.yml` runs weekly and manually. It
 creates an isolated worktree, rebuilds all variants, sets

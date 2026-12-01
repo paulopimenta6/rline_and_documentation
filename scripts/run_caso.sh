@@ -103,6 +103,7 @@ if [[ -n "$TRANSECTO" ]]; then
 else
     POSTPROCESS_COMMAND=(python3 "$AQUI/postprocess_caso.py" "$STAGED_CASE")
 fi
+POSTPROCESS_COMMAND+=(--binario-rline "$BIN_RLINE_ABS")
 if run_timed_command "$RAIZ" "$POSTPROCESS_TIMEOUT_SECONDS" "pos-processamento do caso" \
     "${POSTPROCESS_COMMAND[@]}"; then
     :
@@ -127,15 +128,19 @@ for graph_name in conc_periodo_rline.png conc_aermod_vs_rline.png; do
 done
 
 PUBLISH=(
+    "controles_aermod/$CONTROL_NAME"
     "rodada_aermod/$CONTROL_NAME"
     rodada_aermod/ONSITE.SFC
     rodada_aermod/ONSITE.PFL
     "rodada_aermod/$CONTROL_STEM.out"
     rodada_aermod/CONC_PLOT.PLT
     rodada_rline/ONSITE.SFC
+    rodada_rline/avisos.txt
     graficos/conc_periodo_rline.png
     graficos/conc_aermod_vs_rline.png
     resumo.txt
+    receptores.csv
+    rodada-manifest.json
 )
 restore_nullglob=0
 if shopt -q nullglob; then
@@ -171,6 +176,8 @@ FINAL_OUTPUTS=(
     "$CASO_ABS/graficos/conc_periodo_rline.png"
     "$CASO_ABS/graficos/conc_aermod_vs_rline.png"
     "$CASO_ABS/resumo.txt"
+    "$CASO_ABS/receptores.csv"
+    "$CASO_ABS/rodada-manifest.json"
 )
 for rline_output in "${rline_outputs[@]}"; do
     FINAL_OUTPUTS+=("$CASO_ABS/rodada_rline/$(basename -- "$rline_output")")

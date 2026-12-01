@@ -85,6 +85,24 @@ def manifests(run_directory: Path, component: str) -> list[Path]:
 
 
 class WrapperTests(unittest.TestCase):
+    def test_requested_daily_output_is_required_before_publication(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = root / "case"
+            prepare_rline_directory(case)
+            with (case / "Line_Source_Inputs.txt").open("a") as stream:
+                stream.write("'T'\n'Y'\n")
+            output = case / "Output_Road_Numerical.csv"
+            daily = case / "Output_Road_Numerical_DailyAve.csv"
+            output.write_text("old hourly")
+            daily.write_text("old daily")
+            fake = root / "fake"
+            write_executable(fake, f"cat > Output_Road_Numerical.csv <<'END'\n{VALID_RLINE_OUTPUT}END\n")
+            result = run_script(RUN_RLINE, str(case), str(fake))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("validacao estrutural", result.stderr)
+            self.assertEqual((output.read_text(), daily.read_text()), ("old hourly", "old daily"))
+
     def test_publish_stages_replacements_on_target_filesystem(self) -> None:
         shared_memory = Path("/dev/shm")
         if not shared_memory.is_dir():

@@ -83,6 +83,15 @@ jobs:
             exit 1
           fi
 
+      - name: Export quality indicators for this revision
+        if: ${{ !cancelled() }}
+        working-directory: ${{ env.REGRESSION_DIR }}
+        run: |
+          if [[ -f "$REGRESSION_ARTIFACT_DIR/scientific-regression-report.json" ]]; then
+            python scripts/gerar_resumo_qualidade.py --regression "$REGRESSION_ARTIFACT_DIR/scientific-regression-report.json" \
+              --output "$REGRESSION_ARTIFACT_DIR/quality-summary.json"
+          fi
+
       - name: Record diagnostic metadata
         if: always()
         run: |

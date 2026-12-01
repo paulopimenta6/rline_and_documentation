@@ -47,6 +47,7 @@ def gerar_graficos(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Pos-processamento de um caso")
     parser.add_argument("caso_dir", type=Path, help="pasta que contem config.json")
+    parser.add_argument("--binario-rline", type=Path, help=argparse.SUPPRESS)
     parser.add_argument(
         "--transecto",
         type=float,
@@ -59,7 +60,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        gerar_graficos(args.caso_dir, args.transecto)
+        if args.binario_rline:
+            from rline_pipeline.provenance import binary_variant, write_run_seal
+            process_case(args.caso_dir, transect_x=args.transecto, variant=binary_variant(args.binario_rline))
+            write_run_seal(args.caso_dir, args.binario_rline)
+        else:
+            gerar_graficos(args.caso_dir, args.transecto)
     except PipelineValidationError as error:
         print(f"ERRO: caso incompleto ou invalido: {error}", file=sys.stderr)
         return 1

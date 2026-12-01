@@ -6,7 +6,7 @@ SHELL := /bin/bash
 	rline-provenance-check aermet-provenance-check aermod-provenance-check \
 	model-provenance-check clean clean-aermet clean-aermod \
 	clean-rline-original rline-clean test test-rline quality \
-	scientific-regression quality-report example-data doctor docs-check
+	scientific-regression quality-report field-report example-data doctor docs-check
 
 PYTHON ?= python3
 BUILD_DIR := build
@@ -135,6 +135,9 @@ scientific-regression: models
 
 quality-report:
 	$(PYTHON) scripts/gerar_resumo_qualidade.py
+
+field-report:
+	$(PYTHON) scripts/comparar_campo.py
 
 example-data:
 	$(PYTHON) scripts/gerar_dados_exemplo.py

@@ -98,7 +98,7 @@ if ! _safe_relative_path "$OUTPUT_REL"; then
     run_fail 65 "ERRO: output RLINE deve ser relativo e permanecer no workspace: $OUTPUT_REL"
 fi
 case "$OUTPUT_REL" in
-    Line_Source_Inputs.txt|Source_Road.txt|Receptor_Road.txt|ONSITE.SFC|wrapper_*|logs/*|*/logs/*|*.lock|*/*.lock)
+    Line_Source_Inputs.txt|Source_Road.txt|Receptor_Road.txt|ONSITE.SFC|avisos.txt|wrapper_*|logs/*|*/logs/*|*.lock|*/*.lock)
         run_fail 65 "ERRO: output RLINE colide com caminho reservado do wrapper: $OUTPUT_REL"
         ;;
 esac
@@ -164,12 +164,15 @@ if ! require_file_contains "$WORK_DIR/$OUTPUT_REL" 'Julian_Day|X-Coordinate'; th
     run_fail 65 "ERRO: output RLINE novo nao contem cabecalho numerico esperado: $OUTPUT_REL"
 fi
 if PYTHONPATH="$RAIZ" python3 - "$WORK_DIR/$OUTPUT_REL" \
-    "$WORK_DIR/$STAGED_RECEPTOR_NAME" "$WORK_DIR/$STAGED_MET_NAME" <<'PY'
+    "$WORK_DIR/$STAGED_RECEPTOR_NAME" "$WORK_DIR/$STAGED_MET_NAME" \
+    "${RLINE_QUOTED_VALUES[5]:-N}" "$WORK_DIR/$DAILY_REL" <<'PY'
 import sys
+from pathlib import Path
 
 from rline_pipeline import validate_rline_output
 
-validate_rline_output(sys.argv[1], sys.argv[2], sys.argv[3])
+daily = Path(sys.argv[5])
+validate_rline_output(*sys.argv[1:4], daily_output=daily if sys.argv[4].upper() == "Y" or daily.exists() else None)
 PY
 then
     :
@@ -201,7 +204,15 @@ for generated_file in "${generated_files[@]}"; do
     append_output_relative "${generated_file#"$WORK_DIR/"}"
 done
 
-PUBLISH_RELS=("${OUTPUT_RELS[@]}" ONSITE.SFC)
+awk -v suppress="${RLINE_QUOTED_VALUES[7]:-desconhecido}" '
+    BEGIN { print "Opção de suprimir avisos individuais de proximidade: " suppress }
+    tolower($0) ~ /warning:/ {
+        count++
+        if (count <= 8 || $0 ~ /numerical integrations did not converge/) print
+    }
+    END { print "Linhas de aviso no log RLINE: " count+0 }
+' "$RUN_LOG" > "$WORK_DIR/avisos.txt"
+PUBLISH_RELS=("${OUTPUT_RELS[@]}" ONSITE.SFC avisos.txt)
 if publish_files "$WORK_DIR" "$DIR_RLINE_ABS" "${PUBLISH_RELS[@]}"; then
     :
 else
@@ -215,5 +226,6 @@ for output_relative in "${OUTPUT_RELS[@]}"; do
     run_log ">>> RLINE output publicado: $DIR_RLINE_ABS/$output_relative"
 done
 run_set_outputs "${FINAL_OUTPUTS[@]}"
+run_add_output "$DIR_RLINE_ABS/avisos.txt"
 run_log ">>> Log exclusivo: $RUN_LOG"
 run_mark_success

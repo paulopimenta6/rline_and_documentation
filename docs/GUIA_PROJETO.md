@@ -110,9 +110,22 @@ RUN_FULL_PIPELINE=1 bash .github/scripts/run-scientific-regression.sh
 
 - `CONC_PLOT.PLT`: média `PERIOD` do AERMOD, grupo `ALL`, rede `RCART`.
 - `Output_Road_Numerical.csv`: série horária do RLINE por receptor.
+- `Output_Road_Numerical_DailyAve.csv` reúne as médias diárias. A validação
+  recalcula o número de horas e a média para cada ano, dia, receptor e grupo.
+  A tolerância relativa de 0,001% acomoda o arredondamento dos dois arquivos.
+- `receptores.csv` traz uma linha por receptor com a média do período,
+  diferença, razão, posição em metros e indicação de receptor sobre a pista.
+- `rodada-manifest.json` reúne os hashes dos controles, meteorologia, resultados,
+  tabelas e gráficos do caso. Os caminhos relativos permitem verificar uma cópia.
+  Para o pipeline canônico use o layout padrão com as subpastas sob `Caso_Pipeline`.
+  Execute `python scripts/teste_casos.py --exigir-manifesto Caso_Pipeline` para
+  conferir uma rodada canônica nova. O comando também aceita o caminho da cópia.
+  Quando as pastas de saída são distribuídas, consulte os manifests em `logs/`.
 - `resumo.txt` e `graficos/`: pós-processamento de uma rodada completa.
 - `build/reports/quality-summary.json`: contrato do painel; valores ausentes
   permanecem `null`, acompanhados da limitação correspondente.
+- `build/reports/campo/` recebe a comparação com medições dos três experimentos
+  após `make field-report`.
 
 Somente integridade estrutural é um gate na comparação entre modelos. Os
 resultados científicos devem ser interpretados conforme

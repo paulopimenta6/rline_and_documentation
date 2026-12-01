@@ -11,6 +11,7 @@ objetivo.
 | Quero preparar meus próprios dados | [Formatos de entrada](FORMATOS_DE_ENTRADA.md) |
 | Quero entender o funcionamento geral | [Guia do projeto](GUIA_PROJETO.md) |
 | Quero interpretar métricas e limites | [Validação científica](VALIDACAO_CIENTIFICA.md) |
+| Quero comparar uma simulação com medições de campo | [Experimentos, unidades e dados ausentes](VALIDACAO_CIENTIFICA.md#validação-com-observações-de-campo) |
 | Quero reproduzir resultados com rigor | [Reprodutibilidade](REPRODUCIBILITY.md) |
 | Quero saber o que ainda falta melhorar | [Roadmap](ROADMAP_MELHORIAS.md) |
 | Quero contribuir com código | [Guia de contribuição](../CONTRIBUTING.md) |

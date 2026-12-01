@@ -18,6 +18,7 @@ from rline_pipeline import (  # noqa: E402
     load_case_results,
     plot_cases_summary,
 )
+from rline_pipeline.plotting import metric_text  # noqa: E402
 
 
 def discover_cases(cases_dir: str | Path) -> list[Path]:
@@ -66,7 +67,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"{config.nome:<24} "
             f"{metrics['max_aermod']:>12.1f} {metrics['max_rline']:>12.1f} "
-            f"{metrics['r2_trecho']:>11.3f} {int(metrics['n']):>7d}"
+            f"{metric_text(metrics['r2_trecho']):>11} {int(metrics['n']):>7d}"
         )
     return 0
 

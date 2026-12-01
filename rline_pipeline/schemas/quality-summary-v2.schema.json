@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Resumo de qualidade RLINE/AERMOD v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "structural_status", "inventory", "policy", "indicators", "provenance", "cases", "limitations"],
+  "$defs": {
+    "rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "count": {"type": "integer", "minimum": 0},
+    "names": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "revision": {"type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"},
+    "git": {
+      "type": "object", "required": ["revision", "dirty"],
+      "properties": {
+        "revision": {"anyOf": [{"$ref": "#/$defs/revision"}, {"type": "null"}]},
+        "dirty": {"type": ["boolean", "null"]}
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": 2},
+    "structural_status": {"enum": ["pass", "partial", "fail"]},
+    "inventory": {
+      "type": "object", "additionalProperties": false,
+      "required": ["scope", "expected", "present", "missing", "unexpected"],
+      "properties": {
+        "scope": {"enum": ["official", "subset"]},
+        "expected": {"$ref": "#/$defs/names"}, "present": {"$ref": "#/$defs/names"},
+        "missing": {"$ref": "#/$defs/names"}, "unexpected": {"$ref": "#/$defs/names"}
+      }
+    },
+    "policy": {"type": "object"},
+    "indicators": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cases_total", "cases_structurally_valid", "baselines_verified", "structural_pass_rate", "manifest_completeness_rate", "python_line_coverage", "deterministic_run_rate", "golden_conformance_rate"],
+      "properties": {
+        "cases_total": {"$ref": "#/$defs/count"},
+        "cases_structurally_valid": {"$ref": "#/$defs/count"},
+        "baselines_verified": {"$ref": "#/$defs/count"},
+        "structural_pass_rate": {"$ref": "#/$defs/rate"},
+        "manifest_completeness_rate": {"$ref": "#/$defs/rate"},
+        "python_line_coverage": {"$ref": "#/$defs/rate"},
+        "deterministic_run_rate": {"$ref": "#/$defs/rate"},
+        "golden_conformance_rate": {"$ref": "#/$defs/rate"}
+      }
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false, "required": ["git", "coverage", "regression"],
+      "properties": {
+        "git": {"$ref": "#/$defs/git"},
+        "coverage": {
+          "type": ["object", "null"], "required": ["revision", "sha256", "covered_lines", "num_statements"],
+          "properties": {
+            "revision": {"$ref": "#/$defs/revision"}, "sha256": {"$ref": "#/$defs/sha256"},
+            "covered_lines": {"$ref": "#/$defs/count"}, "num_statements": {"$ref": "#/$defs/count"}
+          }
+        },
+        "regression": {
+          "type": ["object", "null"], "required": ["git", "sha256", "experiments", "status", "golden_assessed", "determinism_assessed"],
+          "properties": {
+            "git": {"$ref": "#/$defs/git"}, "sha256": {"$ref": "#/$defs/sha256"},
+            "experiments": {"$ref": "#/$defs/names"}, "status": {"enum": ["passed", "failed"]},
+            "golden_assessed": {"$ref": "#/$defs/count"}, "determinism_assessed": {"$ref": "#/$defs/count"}
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array", "items": {
+        "type": "object", "required": ["name", "evidence_class", "gate", "structural_status", "baseline_status"],
+        "properties": {
+          "name": {"type": "string"}, "evidence_class": {"const": "model_intercomparison"},
+          "gate": {"const": false}, "structural_status": {"enum": ["pass", "fail"]},
+          "baseline_status": {"enum": ["pass", "fail"]}, "metrics": {"type": "object"},
+          "receptors": {"$ref": "#/$defs/count"}, "periods": {"$ref": "#/$defs/count"}
+        }
+      }
+    },
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  }
+}

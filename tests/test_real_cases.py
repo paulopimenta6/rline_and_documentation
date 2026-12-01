@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 import shutil
+import numpy as np
+import pandas as pd
 
 import pytest
 
@@ -75,6 +77,17 @@ def test_canonical_historical_results_satisfy_current_contract(tmp_path: Path) -
     assert len(aermod) == len(period) == len(merged) == 806
     assert len(rline) == 806 * 120
 
+    # Exercise publication and the public verification entry point after moving the bundle.
+    from rline_pipeline.plotting import write_case_tables
+    from rline_pipeline.provenance import write_run_seal
+    (case_dir / "rodada_rline/avisos.txt").write_text("Log histórico não disponível")
+    write_case_tables(case_dir, case_dir, config, merged, calculate_metrics(merged, config),
+                      "variante de teste")
+    write_run_seal(case_dir, Path(__file__), canonical=True)
+    moved = tmp_path / "copia"
+    case_dir.rename(moved)
+    assert validation_main(["--exigir-manifesto", str(moved)]) == 0
+
 
 def test_every_versioned_case_is_complete(
     case_paths: dict[str, Path], real_results: dict[str, tuple]
@@ -128,6 +141,35 @@ def test_real_plots_are_written_only_to_tmp(tmp_path: Path, real_results: dict[s
     assert comparison.stat().st_size > 0
 
 
+@pytest.mark.parametrize("values", ["zero", "constant", "two-positive"])
+def test_degenerate_case_produces_readable_reports(tmp_path, real_results, monkeypatch, values):
+    from rline_pipeline import plotting
+
+    config, aermod, hourly, period, merged = real_results["caso2_rodovia_curta"]
+    merged = merged.copy()
+    merged["C"] = 2.0 if values == "constant" else 0.0
+    if values == "two-positive":
+        merged.loc[merged.index[:2], "C"] = [1.0, 2.0]
+    merged["conc"] = merged.C
+    merged["ratio"] = np.where(merged.C > 0, 1.0, np.nan)
+    aermod = aermod.assign(conc=merged.conc.to_numpy())
+    monkeypatch.setattr(plotting, "load_case_results", lambda _: (config, aermod, hourly, period, merged))
+    report = tmp_path / "rodada_aermod/RLINE_TEST.out"
+    report.parent.mkdir()
+    report.write_text(" SO W205 Aviso de exemplo\n")
+    metrics, paths = plotting.process_case(tmp_path)
+    assert metrics["r2_global"] is None
+    assert all(path.stat().st_size > 0 for path in paths)
+    assert "indisponível" in paths[-1].read_text()
+    table = pd.read_csv(tmp_path / "receptores.csv")
+    assert len(table) == config.numero_receptores
+    assert table.razao_aermod_rline.isna().sum() == (merged.C == 0).sum()
+    assert table.loc[table.sobre_pista, "distancia_ao_segmento_m"].max() <= config.width / 2
+    if values == "zero":
+        plotting.plot_cases_summary([tmp_path], tmp_path / "comparativo_geral.png")
+        assert (tmp_path / "comparativo_geral.png").stat().st_size > 0
+
+
 def test_summary_uses_all_cases_and_real_segment_r2(
     tmp_path: Path, case_paths: dict[str, Path]
 ) -> None:
@@ -153,3 +195,20 @@ def test_incomplete_case_fails_before_writing_outputs(
     with pytest.raises(PipelineValidationError, match="log AERMOD nao encontrado"):
         load_case_results(incomplete)
     assert list(incomplete.iterdir()) == [incomplete / "config.json"]
+
+
+def test_readable_legacy_case_requires_manifest_for_integrity_claim(tmp_path, case_paths, capsys):
+    case = tmp_path / "legacy"
+    shutil.copytree(case_paths["caso2_rodovia_curta"], case,
+                    ignore=shutil.ignore_patterns("baseline-manifest.json", "logs"))
+    met = CANONICAL_CASE / "dados_aermet"
+    for destination in ("rodada_aermod", "rodada_rline"):
+        shutil.copy2(met / "ONSITE.SFC", case / destination)
+    profile = case / "rodada_aermod/ONSITE.PFL"
+    shutil.copy2(met / "ONSITE.PFL", profile)
+    assert validation_main([str(case)]) == 0
+    assert "sem manifesto" in capsys.readouterr().out
+    assert validation_main(["--exigir-manifesto", str(case)]) == 1
+    profile.unlink()
+    assert validation_main([str(case)]) == 1
+    assert "perfil meteorologico ausente" in capsys.readouterr().out

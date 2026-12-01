@@ -11,13 +11,15 @@ from .config import CaseConfig, generate_grid, load_case_config
 from .errors import PipelineValidationError
 from .generation import validate_generated_case_inputs
 from .parsing import (
+    RLINE_HEADER,
     coordinate_mapping,
     parse_aermod,
     parse_rline,
     parse_rline_meteorology_periods,
     validate_aermod_completion,
+    validate_daily_means,
 )
-from .provenance import BASELINE_MANIFEST_FILENAME, verify_baseline_manifest
+from .provenance import BASELINE_MANIFEST_FILENAME, RUN_MANIFEST, verify_baseline_manifest, verify_run_manifest
 
 DEFAULT_COORDINATE_TOLERANCE = 1.0e-3
 
@@ -118,6 +120,8 @@ def _positive_log_correlation(
     if len(positive) < 3:
         return None, None, len(positive)
     logs = np.log10(positive)
+    if np.any(np.ptp(logs, axis=0) == 0):
+        return None, None, len(positive)
     correlation = float(np.corrcoef(logs[:, 0], logs[:, 1])[0, 1])
     if not np.isfinite(correlation):
         return None, None, len(positive)
@@ -254,7 +258,9 @@ def load_case_results(
 
     baseline_path = directory / BASELINE_MANIFEST_FILENAME
     shared_inputs: dict[str, Path] = {}
-    if evidence_mode == "legacy-baseline" or (
+    if evidence_mode == "auto" and (directory / RUN_MANIFEST).exists():
+        verify_run_manifest(directory)
+    elif evidence_mode == "legacy-baseline" or (
         evidence_mode == "auto" and baseline_path.is_file()
     ):
         shared_inputs = verify_baseline_manifest(directory)
@@ -273,6 +279,12 @@ def load_case_results(
     aermod_meteorology = directory / "rodada_aermod" / "ONSITE.SFC"
     rline_meteorology = directory / "rodada_rline" / "ONSITE.SFC"
     baseline_meteorology = shared_inputs.get("meteorology_sfc")
+    profile = directory / "rodada_aermod" / "ONSITE.PFL"
+    shared_profile = shared_inputs.get("meteorology_pfl")
+    if shared_profile is None and (not profile.is_file() or not profile.stat().st_size):
+        raise PipelineValidationError(f"perfil meteorologico ausente ou vazio: {profile}")
+    if shared_profile and profile.is_file() and profile.read_bytes() != shared_profile.read_bytes():
+        raise PipelineValidationError(f"perfil meteorologico diverge da baseline: {profile}")
     if baseline_meteorology is not None:
         for local_meteorology in (aermod_meteorology, rline_meteorology):
             if (
@@ -314,6 +326,8 @@ def load_case_results(
         expected_coordinates=expected_grid,
         coordinate_tolerance=coordinate_tolerance,
     )
+    daily = directory / "rodada_rline/Output_Road_Numerical_DailyAve.csv"
+    validate_daily_means(rline.set_axis(RLINE_HEADER, axis="columns"), daily)
     rline_period = aggregate_rline_period(rline)
     merged = merge_one_to_one(
         aermod,

@@ -98,7 +98,7 @@ make models
 bash scripts/run_aermet.sh {relative}/meteorology
 DIR_DADOS_AERMET={relative}/meteorology \\
   bash scripts/run_caso.sh {relative}/case
-python scripts/teste_casos.py {relative}/case
+python scripts/teste_casos.py --exigir-manifesto {relative}/case
 ```
 
 Os wrappers usam staging, locks, timeouts, validação e manifests de execução. Os

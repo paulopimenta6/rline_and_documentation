@@ -206,7 +206,7 @@ fi
 
 if run_timed_command "$RAIZ" "$PYTHON_TIMEOUT_SECONDS" \
     "testes de verificacao de todos os casos" \
-    python3 "$AQUI/teste_casos.py" "${CASE_DIRS[@]}"; then
+    python3 "$AQUI/teste_casos.py" --exigir-manifesto "${CASE_DIRS[@]}"; then
     :
 else
     verification_status=$?
@@ -232,9 +232,12 @@ for ((case_index = 0; case_index < ${#CASE_DIRS[@]}; case_index++)); do
         "$case_name/rodada_aermod/RLINE_TEST.out"
         "$case_name/rodada_aermod/CONC_PLOT.PLT"
         "$case_name/rodada_rline/ONSITE.SFC"
+        "$case_name/rodada_rline/avisos.txt"
         "$case_name/graficos/conc_periodo_rline.png"
         "$case_name/graficos/conc_aermod_vs_rline.png"
         "$case_name/resumo.txt"
+        "$case_name/receptores.csv"
+        "$case_name/rodada-manifest.json"
     )
     restore_nullglob=0
     if shopt -q nullglob; then

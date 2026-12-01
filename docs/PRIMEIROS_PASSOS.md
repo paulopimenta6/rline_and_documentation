@@ -311,6 +311,33 @@ O resumo em texto pode ser lido no terminal:
 cat build/examples/meu-primeiro-teste/case/resumo.txt
 ```
 
+Leia primeiro a linha **Pico** do modelo de interesse. Ela indica a posição
+em metros onde a maior concentração média ocorreu. Abra `case/receptores.csv`
+em uma planilha e procure as mesmas coordenadas em `x_m` e `y_m`. Cada linha
+corresponde a um ponto da grade. `sobre_pista` indica se o ponto está na faixa
+da rodovia. `distancia_ao_segmento_m` mede a distância até o eixo do trecho,
+inclusive além das extremidades. As concentrações estão em µg/m³. Uma diferença
+positiva significa que o AERMOD calculou um valor maior naquele ponto.
+Quando a concentração do RLINE é zero, a célula da razão fica vazia.
+
+Para compartilhar a rodada, copie a pasta `case` inteira. O arquivo
+`rodada-manifest.json` permite verificar a cópia, inclusive a meteorologia e os
+gráficos. A partir da raiz do projeto, substitua o caminho abaixo pelo da cópia.
+
+```bash
+python scripts/teste_casos.py --exigir-manifesto build/examples/meu-primeiro-teste/case
+```
+
+Se aparecer um erro de hash, a mensagem identifica o arquivo que difere da
+rodada registrada. Consulte os avisos em `resumo.txt` e o log detalhado em
+`case/logs/`. A expressão “indisponível” ao lado de uma correlação significa
+que os dados desse caso não permitem calculá-la.
+
+Se o resumo mostrar `numerical integrations did not converge`, o RLINE
+terminou alguns cálculos antes de atingir a precisão pedida. A contagem pode
+incluir várias horas do mesmo receptor. Antes de interpretar um pico, confira
+os pontos e horários envolvidos. [Como investigar o alerta](VALIDACAO_CIENTIFICA.md#investigar-um-alerta-de-convergência)
+
 ## 12. O que é seguro apagar ou repetir?
 
 Tudo em `build/` é reconstruível. Para limpar todos os programas compilados,

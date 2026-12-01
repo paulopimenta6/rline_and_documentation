@@ -123,6 +123,7 @@ rode pipelines completos em um worktree descartável, conforme
 | `make test` | suíte rápida, excluindo testes marcados como científicos |
 | `make quality` | Ruff e sintaxe de todos os scripts Shell rastreados ou não ignorados |
 | `make quality-report` | contrato JSON do painel em `build/reports/quality-summary.json` |
+| `make field-report` | três tabelas de comparação com medições e resumo em `build/reports/campo/` |
 | `make example-data` | exemplo sintético 24 h e grade 5 x 5 em `build/examples/` |
 | `make scientific-regression` | testes rápidos, casos versionados e regressões EPA em diretórios temporários |
 | `RUN_FULL_PIPELINE=1 make scientific-regression` | acrescenta o pipeline canônico completo e, depois, os quatro casos configurados |
@@ -334,6 +335,10 @@ build/                           artefatos locais ignorados pelo Git
 ```
 
 ## Documentação
+
+Para comparar as concentrações históricas do RLINE com medições, execute
+`make field-report` na raiz. As tabelas ficam em `build/reports/campo/`.
+[Como ler os resultados de campo](docs/VALIDACAO_CIENTIFICA.md#validação-com-observações-de-campo)
 
 - [`docs/PRIMEIROS_PASSOS.md`](docs/PRIMEIROS_PASSOS.md): tutorial do zero até
   a primeira execução e os primeiros gráficos.

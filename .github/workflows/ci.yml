@@ -57,13 +57,27 @@ jobs:
       - name: Run Python tests
         run: |
           status=0
-          python -m pytest -m "not scientific" || status=$?
+          mkdir -p build/reports
+          export COVERAGE_FILE="$RUNNER_TEMP/.coverage"
+          python -m pytest -m "not scientific" --cov=rline_pipeline \
+            --cov-report=json:build/reports/coverage.json || status=$?
           if [[ "$status" -eq 5 ]]; then
             echo "No pytest tests were collected; running the legacy Python verification suite."
             python scripts/teste_casos.py
           elif [[ "$status" -ne 0 ]]; then
             exit "$status"
           fi
+
+      - name: Export quality and field reports
+        run: |
+          python scripts/gerar_resumo_qualidade.py --coverage build/reports/coverage.json --coverage-commit "$GITHUB_SHA"
+          make field-report
+
+      - name: Archive quality evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.sha }}
+          path: build/reports/
 
   model-builds:
     name: Clean model builds
@@ -94,3 +108,20 @@ jobs:
         env:
           JOBS: "2"
         run: bash .github/scripts/build-models.sh all
+
+      - name: Set up Python for the example
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install locked example dependencies
+        run: bash .github/scripts/install-python-deps.sh
+
+      - name: Run the beginner example with the freshly built models
+        run: |
+          make example-data
+          bundle=build/examples/smoke-crosswind
+          bash scripts/run_aermet.sh "$bundle/meteorology"
+          DIR_DADOS_AERMET="$bundle/meteorology" bash scripts/run_caso.sh "$bundle/case"
+          python scripts/teste_casos.py --exigir-manifesto "$bundle/case"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"

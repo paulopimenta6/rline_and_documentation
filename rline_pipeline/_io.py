@@ -71,6 +71,8 @@ def publish_file_set(mappings: Iterable[tuple[str | Path, str | Path]]) -> None:
             )
             os.close(staged_fd)
             staged = Path(staged_name)
+            # Register temporary files before copying, so failed preparations are cleaned up.
+            prepared.append((target, staged, None))
             shutil.copy2(source, staged)
             with staged.open("rb") as stream:
                 os.fsync(stream.fileno())
@@ -83,15 +85,15 @@ def publish_file_set(mappings: Iterable[tuple[str | Path, str | Path]]) -> None:
                 )
                 os.close(backup_fd)
                 backup = Path(backup_name)
+                prepared[-1] = (target, staged, backup)
                 shutil.copy2(target, backup)
                 with backup.open("rb") as stream:
                     os.fsync(stream.fileno())
-            prepared.append((target, staged, backup))
 
         for target, staged, _backup in prepared:
             os.replace(staged, target)
-            _sync_directory(target.parent)
             installed += 1
+            _sync_directory(target.parent)
     except Exception as error:
         rollback_errors: list[str] = []
         for target, _staged, backup in reversed(prepared[:installed]):

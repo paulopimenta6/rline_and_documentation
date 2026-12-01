@@ -133,8 +133,9 @@ fi
 if ! require_nonempty_file "$STAGED_RLINE/Output_Road_Numerical.csv"; then
     run_fail 65 "ERRO: scripts de analise requerem Output_Road_Numerical.csv, mas o RLINE nao o gerou"
 fi
+variant="$(PYTHONPATH="$RAIZ" python3 -c 'from pathlib import Path; import sys; from rline_pipeline.provenance import binary_variant; print(binary_variant(Path(sys.argv[1])))' "$BIN_RLINE_ABS")"
 if run_timed_command "$STAGED_PIPELINE" "$PYTHON_TIMEOUT_SECONDS" \
-    "comparacao AERMOD/RLINE" python3 "$STAGED_SCRIPTS/compare_aermod_rline.py"; then
+    "comparacao AERMOD/RLINE" python3 "$STAGED_SCRIPTS/compare_aermod_rline.py" --exportar "$variant"; then
     :
 else
     step_status=$?
@@ -167,7 +168,7 @@ for optional_name in ONSITE_S1_MESSAGE.TXT ONSITE_S2_MESSAGE.TXT; do
     fi
 done
 AERMOD_PUBLISH=("$CONTROL_NAME" ONSITE.SFC ONSITE.PFL "$CONTROL_STEM.out" CONC_PLOT.PLT)
-RLINE_PUBLISH=(ONSITE.SFC)
+RLINE_PUBLISH=(ONSITE.SFC avisos.txt)
 restore_nullglob=0
 if shopt -q nullglob; then
     :
@@ -194,9 +195,26 @@ for relative in "${RLINE_PUBLISH[@]}"; do
     PIPELINE_PUBLISH+=("$STAGED_RLINE/$relative" "$DIR_RLINE_ABS/$relative")
 done
 PIPELINE_PUBLISH+=(
+    "$STAGED_PIPELINE/resumo.txt" "$PIPELINE_DIR_ABS/resumo.txt"
+    "$STAGED_PIPELINE/receptores.csv" "$PIPELINE_DIR_ABS/receptores.csv"
     "$STAGED_GRAFICOS/conc_periodo_rline.png" "$DIR_GRAFICOS_ABS/conc_periodo_rline.png"
     "$STAGED_GRAFICOS/conc_aermod_vs_rline.png" "$DIR_GRAFICOS_ABS/conc_aermod_vs_rline.png"
 )
+
+# The relative seal describes the self-contained canonical layout.
+if [[ "$DIR_DADOS_ABS" == "$PIPELINE_DIR_ABS/dados_aermet" &&
+      "$DIR_AERMOD_ABS" == "$PIPELINE_DIR_ABS/rodada_aermod" &&
+      "$DIR_RLINE_ABS" == "$PIPELINE_DIR_ABS/rodada_rline" &&
+      "$DIR_GRAFICOS_ABS" == "$PIPELINE_DIR_ABS/graficos" &&
+      "$INP_AERMOD_ABS" == "$PIPELINE_DIR_ABS/controles_aermod/RLINE_TEST.INP" ]]; then
+    PYTHONPATH="$RAIZ" python3 - "$STAGED_PIPELINE" "$BIN_RLINE_ABS" <<'PY'
+import sys
+from pathlib import Path
+from rline_pipeline.provenance import write_run_seal
+write_run_seal(Path(sys.argv[1]), Path(sys.argv[2]), canonical=True)
+PY
+    PIPELINE_PUBLISH+=("$STAGED_PIPELINE/rodada-manifest.json" "$PIPELINE_DIR_ABS/rodada-manifest.json")
+fi
 
 if publish_mapped_files "${PIPELINE_PUBLISH[@]}"; then
     :
@@ -206,6 +224,8 @@ else
 fi
 
 FINAL_OUTPUTS=(
+    "$PIPELINE_DIR_ABS/resumo.txt"
+    "$PIPELINE_DIR_ABS/receptores.csv"
     "$DIR_DADOS_ABS/ONSITE.SFC"
     "$DIR_DADOS_ABS/ONSITE.PFL"
     "$DIR_AERMOD_ABS/$CONTROL_STEM.out"
@@ -213,6 +233,9 @@ FINAL_OUTPUTS=(
     "$DIR_GRAFICOS_ABS/conc_periodo_rline.png"
     "$DIR_GRAFICOS_ABS/conc_aermod_vs_rline.png"
 )
+if [[ -f "$STAGED_PIPELINE/rodada-manifest.json" ]]; then
+    FINAL_OUTPUTS+=("$PIPELINE_DIR_ABS/rodada-manifest.json")
+fi
 for rline_output in "${rline_outputs[@]}"; do
     FINAL_OUTPUTS+=("$DIR_RLINE_ABS/$(basename -- "$rline_output")")
 done
